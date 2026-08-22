@@ -1,0 +1,172 @@
+openapi: 3.0.3
+info:
+  title: Publishing Platform API
+  version: 1.0.0
+  description: API for managing articles programmatically.
+servers:
+  - url: /api/v1
+    description: Current API Version
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: http
+      scheme: bearer
+      description: API Key prefix with pub_ (e.g., Bearer pub_1234_abcd)
+  schemas:
+    Article:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        slug:
+          type: string
+        excerpt:
+          type: string
+        content:
+          type: string
+        status:
+          type: string
+          enum: [DRAFT, PUBLISHED, ARCHIVED]
+        publishedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+security:
+  - ApiKeyAuth: []
+paths:
+  /articles:
+    get:
+      summary: List articles
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: A paginated list of articles.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Article"
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                      totalPages:
+                        type: integer
+    post:
+      summary: Create an article
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - status
+              properties:
+                title:
+                  type: string
+                excerpt:
+                  type: string
+                content:
+                  type: string
+                status:
+                  type: string
+                  enum: [DRAFT, PUBLISHED, ARCHIVED]
+      responses:
+        "201":
+          description: Article created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Article"
+        "400":
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /articles/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Get article by ID
+      responses:
+        "200":
+          description: Article details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Article"
+        "404":
+          description: Not Found
+    patch:
+      summary: Update article
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                excerpt:
+                  type: string
+                content:
+                  type: string
+                status:
+                  type: string
+                  enum: [DRAFT, PUBLISHED, ARCHIVED]
+      responses:
+        "200":
+          description: Article updated
+    delete:
+      summary: Delete article
+      responses:
+        "200":
+          description: Article deleted

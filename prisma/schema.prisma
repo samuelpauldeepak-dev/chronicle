@@ -1,0 +1,252 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// -----------------------------------------------------------------------------
+// Auth.js Models
+// -----------------------------------------------------------------------------
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id               String            @id @default(cuid())
+  name             String?
+  email            String?           @unique
+  emailVerified    DateTime?
+  passwordHash     String?
+  image            String?
+  role             String            @default("USER") // USER, ADMIN
+  status           String            @default("ACTIVE") // ACTIVE, SUSPENDED
+  username         String?           @unique
+  bio              String?
+  website          String?
+  newsletterPref   String?           @default("SUBSCRIBED")
+  notificationPref Boolean           @default(true)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  accounts         Account[]
+  sessions         Session[]
+  articles         Article[]
+  apiKeys          ApiKey[]
+  bookmarks        Bookmark[]
+  webhookEndpoints WebhookEndpoint[]
+  
+  followers        Follows[]         @relation("followers")
+  following        Follows[]         @relation("following")
+}
+
+model Otp {
+  id        String   @id @default(cuid())
+  email     String
+  code      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  
+  @@index([email])
+}
+
+model Follows {
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower    User @relation("following", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User @relation("followers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// -----------------------------------------------------------------------------
+// Domain Models
+// -----------------------------------------------------------------------------
+
+model Article {
+  id                 String    @id @default(cuid())
+  authorId           String
+  title              String
+  slug               String    @unique
+  excerpt            String?
+  content            String?
+  contentFormat      String    @default("HTML") // HTML, JSON, MARKDOWN
+  coverImageUrl      String?
+  coverImagePublicId String?
+  status             String    @default("DRAFT") // DRAFT, PUBLISHED, ARCHIVED
+  publishedAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+  seoTitle           String?
+  seoDescription     String?
+  canonicalUrl       String?
+  noIndex            Boolean   @default(false)
+
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  tags      Tag[]      @relation("ArticleTags")
+  bookmarks Bookmark[]
+
+  @@index([authorId])
+  @@index([status])
+  @@index([publishedAt])
+}
+
+model Tag {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  slug     String    @unique
+  articles Article[] @relation("ArticleTags")
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  keyPrefix  String
+  keyHash    String    @unique
+  scopes     String? // comma separated scopes, e.g. "articles:read,articles:write"
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([keyPrefix])
+}
+
+model IntegrationActivity {
+  id                String   @id @default(cuid())
+  actorType         String // USER, API_KEY, MCP_CLIENT, SYSTEM, CRON
+  actorId           String? // User ID, API Key ID, etc.
+  actorName         String? // Denormalized name for fast display
+  source            String // WEB_UI, REST_API, MCP, SYSTEM, WEBHOOK_PROCESSOR
+  action            String // e.g., article.published, mcp.tool_called
+  resourceType      String? // e.g., Article, WebhookEndpoint
+  resourceId        String?
+  apiKeyId          String?
+  mcpTool           String?
+  webhookEndpointId String?
+  correlationId     String? // To trace operations across systems
+  status            String // SUCCESS, FAILED
+  safeMetadata      String? // JSON string of safe change metadata (no body content)
+  createdAt         DateTime @default(now())
+
+  @@index([actorId])
+  @@index([source])
+  @@index([action])
+  @@index([status])
+  @@index([createdAt])
+  @@index([apiKeyId])
+  @@index([correlationId])
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  articleId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, articleId])
+  @@index([userId])
+  @@index([articleId])
+}
+
+// -----------------------------------------------------------------------------
+// Integration Models (Webhooks & Events)
+// -----------------------------------------------------------------------------
+
+model OutboxEvent {
+  id            String    @id @default(cuid())
+  eventType     String
+  version       String    @default("2026-07-01")
+  payload       String // JSON stringified payload
+  status        String    @default("PENDING") // PENDING, PROCESSING, PROCESSED, FAILED
+  correlationId String? // Request trace ID
+  createdAt     DateTime  @default(now())
+  processedAt   DateTime?
+  error         String?
+
+  @@index([status, createdAt])
+}
+
+model WebhookEndpoint {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  url        String
+  secret     String
+  active     Boolean   @default(true)
+  events     String // comma separated event types
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  disabledAt DateTime?
+
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
+
+  @@index([userId])
+  @@index([active])
+}
+
+model WebhookDelivery {
+  id             String    @id @default(cuid())
+  endpointId     String
+  eventId        String
+  status         String    @default("PENDING") // PENDING, SUCCESS, FAILED, RETRYING, EXHAUSTED
+  attemptCount   Int       @default(0)
+  nextAttemptAt  DateTime?
+  responseStatus Int?
+  responseBody   String?
+  lastError      String?
+  correlationId  String? // Original request trace ID
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([endpointId])
+  @@index([status, nextAttemptAt])
+}

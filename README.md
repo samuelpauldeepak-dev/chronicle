@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Publishing Platform
+
+A production-grade, full-stack publishing platform built with Next.js, Prisma, and Tailwind CSS.
+
+## Features
+- **Rich Text Editing**: TipTap-powered editor with Cloudflare R2 image uploads.
+- **Authentication**: Secure credential-based login with Auth.js and bcrypt.
+- **External REST API**: Programmatic access secured by hash-stored API keys.
+- **SEO Optimized**: Dynamic metadata, JSON-LD, sitemaps, and robots.txt.
+- **Robust Security**: XSS protection via DOMPurify and strict IDOR prevention.
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+- Node.js 18+
+- npm
 
+### Installation
+1. Clone the repository and navigate into the project.
+2. Install dependencies: `npm install`
+3. Copy the environment variables template: `cp .env.example .env`
+4. Update the `.env` file with your Cloudflare R2 credentials (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`) and preferred secrets.
+5. Apply database migrations: `npx prisma db push`
+6. Seed the database with an admin user: `npx prisma db seed`
+7. Start the development server: `npm run dev`
+
+### Credentials for Seeded Admin
+- **Email**: admin@example.com
+- **Password**: password123
+
+## Documentation
+See the `/docs` directory for detailed architecture and decision records.
+
+## Testing
+- Unit & Component Tests: `npm run test`
+- E2E Tests: `npx playwright test`
+
+## Docker Deployment
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+docker build -t publishing-platform .
+docker run -p 3000:3000 publishing-platform
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+*(Ensure you mount a volume for the SQLite database if data persistence is required.)*
